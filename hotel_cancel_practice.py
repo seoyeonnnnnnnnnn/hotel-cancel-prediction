@@ -2,6 +2,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 from sklearn.ensemble import RandomForestClassifier, AdaBoostClassifier
 from sklearn.tree import DecisionTreeClassifier
@@ -12,10 +13,12 @@ from sklearn.metrics import accuracy_score, ConfusionMatrixDisplay
 plt.rc('font', family='Malgun Gothic')
 plt.rc('axes', unicode_minus=False)
 
-# 핵심 1. 재현 스크립트로 만든 80% 학습 데이터와 20% 테스트 데이터를 읽는다.
-train = pd.read_csv('train.csv')
-# 핵심 2. test.csv에는 원본 데이터의 정답 열이 포함되어 비교 평가에 사용된다.
-test = pd.read_csv('test.csv')
+# 공개 원본을 불러와 학습용과 테스트용으로 나눈다.
+data = pd.read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-11/hotels.csv')
+train, test = train_test_split(
+    data, test_size=0.2, random_state=42, stratify=data['is_canceled']
+)
+del data
 
 print('train 크기:', train.shape)
 print('test 크기:', test.shape)
