@@ -12,13 +12,16 @@ from sklearn.metrics import accuracy_score, ConfusionMatrixDisplay
 plt.rc('font', family='Malgun Gothic')
 plt.rc('axes', unicode_minus=False)
 
+# 핵심 1. 재현 스크립트로 만든 80% 학습 데이터와 20% 테스트 데이터를 읽는다.
 train = pd.read_csv('train.csv')
+# 핵심 2. test.csv에는 원본 데이터의 정답 열이 포함되어 비교 평가에 사용된다.
 test = pd.read_csv('test.csv')
 
 print('train 크기:', train.shape)
 print('test 크기:', test.shape)
 train.head()
 
+# 핵심 3. 열의 자료형과 결측치 수를 확인해 전처리 계획을 세운다.
 train.info()
 
 # 예약 유지 / 취소 개수
@@ -65,8 +68,10 @@ plt.title('고객 유형별 취소율')
 plt.xlabel('취소율 (%)')
 plt.show()
 
+# 핵심 4. 전처리 전 기준선은 숫자형 열만 사용하고 결측치는 0으로 채운다.
 X_train_raw = train.select_dtypes(include='number').drop(columns=['is_canceled']).fillna(0)
 X_test_raw = test.select_dtypes(include='number').drop(columns=['is_canceled']).fillna(0)
+# 핵심 5. is_canceled를 모델이 맞혀야 하는 정답으로 분리한다.
 y_train = train['is_canceled']
 y_test = test['is_canceled']
 
@@ -87,6 +92,7 @@ ada.fit(X_train_raw, y_train)
 ada_before = accuracy_score(y_test, ada.predict(X_test_raw))
 print('AdaBoost 정확도 (전처리 전):', ada_before)
 
+# 핵심 6. 실습 흐름대로 양쪽 자료를 합쳐 같은 전처리 규칙을 적용한다.
 df = pd.concat([train, test], ignore_index=True)
 print('합친 데이터 크기:', df.shape)
 
@@ -97,6 +103,7 @@ missing = pd.DataFrame({
 })
 missing[missing['결측치 개수'] > 0].round(2)
 
+# 핵심 7. 결측 비율이 매우 높은 company 열을 제거한다.
 df = df.drop(columns=['company'])
 
 df['agent'] = df['agent'].fillna(0)
@@ -105,6 +112,7 @@ df['children'] = df['children'].fillna(df['children'].median())
 
 print('남은 결측치 개수:', df.isnull().sum().sum())
 
+# 핵심 8. ADR 사분위 범위로 이상치 경계를 계산한다.
 Q1 = df['adr'].quantile(0.25)
 Q3 = df['adr'].quantile(0.75)
 IQR = Q3 - Q1
@@ -130,12 +138,14 @@ text_cols = ['hotel', 'arrival_date_month', 'meal', 'country', 'market_segment',
              'distribution_channel', 'reserved_room_type', 'assigned_room_type',
              'deposit_type', 'customer_type', 'reservation_status', 'reservation_status_date']
 
+# 핵심 9. 문자형 범주를 LabelEncoder로 모델 입력 숫자로 변환한다.
 for col in text_cols:
     le = LabelEncoder()
     df[col] = le.fit_transform(df[col])
 
 df[text_cols].head()
 
+# 핵심 10. 취소 정답과 각 열의 상관관계를 정렬해 확인한다.
 corr = df.corr()['is_canceled'].drop('is_canceled').sort_values()
 
 plt.figure(figsize=(8, 8))
@@ -150,6 +160,7 @@ corr.round(3)
 
 pd.crosstab(train['reservation_status'], train['is_canceled'])
 
+# 핵심 11. 예약 결과를 미리 드러내는 두 열을 누수 방지를 위해 제거한다.
 df = df.drop(columns=['reservation_status', 'reservation_status_date'])
 
 plt.figure(figsize=(14, 11))
@@ -169,6 +180,7 @@ y_test = test_df['is_canceled']
 print('X_train:', X_train.shape)
 print('X_test:', X_test.shape)
 
+# 핵심 12. 전처리한 특성으로 RandomForest를 학습한 뒤 테스트 자료를 예측한다.
 rf = RandomForestClassifier(n_estimators=300, max_features=0.4, random_state=42, n_jobs=-1)
 rf.fit(X_train, y_train)
 
@@ -176,6 +188,7 @@ rf_pred = rf.predict(X_test)
 rf_after = accuracy_score(y_test, rf_pred)
 print('랜덤포레스트 정확도 (전처리 후):', rf_after)
 
+# 핵심 13. XGBoost 설정을 고정해 비교 가능한 예측 결과를 만든다.
 xgb = XGBClassifier(n_estimators=700, learning_rate=0.05, max_depth=10,
                     subsample=0.8, colsample_bytree=0.6, random_state=42)
 xgb.fit(X_train, y_train)
@@ -184,6 +197,7 @@ xgb_pred = xgb.predict(X_test)
 xgb_after = accuracy_score(y_test, xgb_pred)
 print('XGBoost 정확도 (전처리 후):', xgb_after)
 
+# 핵심 14. 깊이 제한 결정트리를 약한 학습기로 AdaBoost를 학습한다.
 ada = AdaBoostClassifier(estimator=DecisionTreeClassifier(max_depth=10),
                          n_estimators=100, learning_rate=0.1, random_state=42)
 ada.fit(X_train, y_train)
@@ -235,6 +249,7 @@ plt.title('랜덤포레스트 중요 컬럼 Top 15')
 plt.xlabel('중요도')
 plt.show()
 
+# 핵심 15. 실제 정답과 모델별 예측을 한 표에 모아 저장한다.
 submission = pd.DataFrame({
     'actual': y_test,
     'RandomForest': rf_pred,
